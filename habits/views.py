@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING, cast
+
 from django.db.models import Q
 from rest_framework import viewsets
 from rest_framework.decorators import action
@@ -7,6 +9,9 @@ from rest_framework.response import Response
 from .models import Habit
 from .serializers import HabitSerializer
 
+if TYPE_CHECKING:
+    from users.models import User
+
 
 class HabitViewSet(viewsets.ModelViewSet):
     serializer_class = HabitSerializer
@@ -15,6 +20,11 @@ class HabitViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
+
+        if not user.is_authenticated:
+            return Habit.objects.none()
+
+        user = cast("User", user)
 
         if self.action == "list":
             return Habit.objects.filter(user=user)

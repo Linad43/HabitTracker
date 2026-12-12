@@ -130,3 +130,45 @@ jobs:
           tags: |
             linad43/habittracker:latest
             linad43/habittracker:${{ github.sha }}
+  deploy:
+    name: Deploy to Yandex Cloud
+    runs-on: ubuntu-latest
+    needs:
+      - build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create remote directories
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            mkdir -p "${{ secrets.DEPLOY_DIR }}/nginx"
+
+      - name: Copy production files
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          source: "docker-compose.prod.yml,nginx/default.conf"
+          target: ${{ secrets.DEPLOY_DIR }}
+
+      - name: Pull and start services
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            set -e
+            cd "${{ secrets.DEPLOY_DIR }}"
+            test -f .env
+            docker compose -p habittracker -f docker-compose.prod.yml pull
+            docker compose -p habittracker -f docker-compose.prod.yml up -d --remove-orphans
+            docker image prune -f

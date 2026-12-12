@@ -1,0 +1,54 @@
+name: HabitTracker Deploy
+
+on:
+  workflow_run:
+    workflows:
+      - HabitTracker CI/CD
+    types:
+      - completed
+    branches:
+      - develop
+
+jobs:
+  deploy:
+    name: Deploy to Yandex Cloud
+    runs-on: ubuntu-latest
+    if: github.event.workflow_run.conclusion == 'success'
+
+    steps:
+      - name: Checkout deployed revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Create remote directories
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            mkdir -p "${{ secrets.DEPLOY_DIR }}/nginx"
+
+      - name: Copy production files
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          source: "docker-compose.prod.yml,nginx/default.conf"
+          target: ${{ secrets.DEPLOY_DIR }}
+
+      - name: Pull and start services
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            set -e
+            cd "${{ secrets.DEPLOY_DIR }}"
+            test -f .env
+            docker compose -p habittracker -f docker-compose.prod.yml pull
+            docker compose -p habittracker -f docker-compose.prod.yml up -d --remove-orphans
+            docker image prune -f

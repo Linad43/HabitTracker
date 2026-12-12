@@ -1,24 +1,25 @@
 # HabitTracker
 
-REST API для управления полезными привычками.
+REST API для управления полезными привычками. Проект разработан на Django REST Framework и поддерживает регистрацию пользователей, JWT-аутентификацию, создание и управление привычками, просмотр публичных привычек и автоматическую обработку фоновых задач через Celery.
 
-Проект разработан на Django REST Framework и предоставляет API для регистрации пользователей, авторизации, создания и управления привычками, просмотра публичных привычек и автоматической проверки привычек через Celery.
+Проект контейнеризирован с помощью Docker и Docker Compose. CI/CD реализован на GitHub Actions: автоматическое тестирование, проверка качества кода, сборка и публикация Docker-образа, развёртывание на сервере Yandex Cloud.
 
 ## Содержание
 
 - [Возможности](#возможности)
-- [Стек технологий](#стек-технологий)
+- [Технологический стек](#технологический-стек)
 - [Структура проекта](#структура-проекта)
-- [Установка](#установка)
-- [Настройка переменных окружения](#настройка-переменных-окружения)
-- [Запуск проекта](#запуск-проекта)
-- [Celery и Redis](#celery-и-redis)
+- [Настройка окружения](#настройка-окружения)
+- [Локальный запуск через Docker Compose](#локальный-запуск-через-docker-compose)
+- [Управление контейнерами](#управление-контейнерами)
 - [API](#api)
-- [Аутентификация](#аутентификация)
-- [Пагинация](#пагинация)
-- [Документация API](#документация-api)
+- [JWT-аутентификация](#jwt-аутентификация)
+- [Модель привычки и валидация](#модель-привычки-и-валидация)
+- [Фоновые задачи](#фоновые-задачи)
 - [Тестирование](#тестирование)
 - [Проверка качества кода](#проверка-качества-кода)
+- [CI/CD](#cicd)
+- [Развёртывание на Yandex Cloud](#развёртывание-на-yandex-cloud)
 
 ---
 
@@ -28,250 +29,242 @@ REST API для управления полезными привычками.
 - JWT-аутентификация.
 - Получение информации о текущем пользователе.
 - Создание, просмотр, изменение и удаление привычек.
-- Привязка привычки к пользователю.
+- Привязка привычек к пользователям.
 - Разделение личных и публичных привычек.
 - Просмотр публичных привычек без авторизации.
-- Валидация параметров привычки.
-- Ограничение периодичности привычки от 1 до 7 дней.
-- Ограничение времени выполнения привычки до 120 секунд.
+- Валидация параметров привычек.
 - Поддержка приятных привычек и связанных привычек.
 - Пагинация списков привычек.
 - Автоматическая проверка привычек через Celery.
 - Периодический запуск задач через Celery Beat.
-- CORS для взаимодействия с frontend-приложением.
 - OpenAPI/Swagger-документация.
 - Тестирование API и бизнес-логики.
 
----
+## Технологический стек
 
-## Стек технологий
-
-- **Python 3.12**
-- **Django 6**
-- **Django REST Framework**
-- **Simple JWT**
-- **django-filter**
-- **django-cors-headers**
-- **Celery**
-- **Redis**
-- **django-celery-beat**
-- **drf-spectacular**
-- **SQLite** — база данных по умолчанию
-- **pytest/unittest-compatible Django Test Framework**
-- **coverage**
-- **Black**
-- **isort**
-- **Flake8**
-- **mypy**
-
----
+| Категория | Технологии |
+|---|---|
+| Язык программирования | Python 3.12 |
+| Backend | Django 6, Django REST Framework |
+| Аутентификация | Simple JWT |
+| База данных | PostgreSQL 17 |
+| Очереди и фоновые задачи | Celery, Celery Beat |
+| Брокер сообщений | Redis 7 |
+| API-документация | drf-spectacular |
+| Контейнеризация | Docker, Docker Compose |
+| Веб-сервер | Gunicorn, Nginx |
+| CI/CD | GitHub Actions |
+| Проверка кода | Black, isort, Flake8, mypy |
+| Тестирование | Django Test Framework |
 
 ## Структура проекта
 
 ```text
 HabitTracker/
-├── manage.py
-├── .env
-├── .env.template
-├── .gitignore
-├── db.sqlite3
-│
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── config/
-│   ├── __init__.py
 │   ├── settings.py
 │   ├── urls.py
 │   ├── celery.py
 │   └── ...
-│
+├── habits/
+│   ├── migrations/
+│   ├── models.py
+│   ├── serializers.py
+│   ├── tasks.py
+│   ├── urls.py
+│   ├── views.py
+│   └── tests.py
 ├── users/
 │   ├── migrations/
-│   ├── admin.py
 │   ├── models.py
 │   ├── serializers.py
 │   ├── urls.py
 │   ├── views.py
 │   └── tests.py
-│
-└── habits/
-    ├── migrations/
-    ├── models.py
-    ├── serializers.py
-    ├── tasks.py
-    ├── urls.py
-    ├── views.py
-    └── tests.py
+├── nginx/
+│   └── default.conf
+├── .dockerignore
+├── .env.template
+├── .gitignore
+├── Dockerfile
+├── docker-compose.yml
+├── docker-compose.prod.yml
+├── requirements.txt
+├── requirements-dev.txt
+└── manage.py
 ```
 
 ---
 
-## Установка
+## Настройка окружения
 
-### 1. Клонирование проекта
+Для локальной разработки с использованием Docker необходимы:
+
+- Git;
+- Docker;
+- Docker Compose.
+
+Клонирование репозитория:
 
 ```bash
-git clone <URL_РЕПОЗИТОРИЯ>
+git clone https://github.com/Linad43/HabitTracker.git
 cd HabitTracker
 ```
 
-### 2. Создание виртуального окружения
+Создание файла переменных окружения:
 
 ```bash
-python3 -m venv .venv
+cp .env.template .env
 ```
 
-### 3. Активация виртуального окружения
-
-Linux/macOS:
-
-```bash
-source .venv/bin/activate
-```
-
-Windows:
-
-```powershell
-.venv\Scripts\activate
-```
-
-### 4. Установка зависимостей
-
-Если в проекте используется `requirements.txt`:
-
-```bash
-pip install -r requirements.txt
-```
-
----
-
-## Настройка переменных окружения
-
-Создайте файл `.env` в корне проекта.
-
-Пример:
+Откройте `.env` и при необходимости измените значения:
 
 ```env
-SECRET_KEY=django-insecure-change-me
-DEBUG=True
+SECRET_KEY=replace-with-a-long-random-secret
+DEBUG=False
+ALLOWED_HOSTS=localhost,127.0.0.1
 
-CELERY_BROKER_URL=redis://127.0.0.1:6379/0
-CELERY_RESULT_BACKEND=redis://127.0.0.1:6379/0
+POSTGRES_DB=habittracker
+POSTGRES_USER=habittracker
+POSTGRES_PASSWORD=replace-with-a-strong-password
+
+CELERY_BROKER_URL=redis://redis:6379/0
+CELERY_RESULT_BACKEND=redis://redis:6379/0
 ```
 
-Также в проекте находится `.env.template`, содержащий список необходимых переменных окружения без конкретных значений.
+Назначение переменных:
 
-Файл `.env` не должен добавляться в Git.
+| Переменная | Назначение |
+|---|---|
+| `SECRET_KEY` | Секретный ключ Django |
+| `DEBUG` | Режим отладки |
+| `ALLOWED_HOSTS` | Разрешённые домены и IP-адреса |
+| `POSTGRES_DB` | Название базы данных |
+| `POSTGRES_USER` | Пользователь PostgreSQL |
+| `POSTGRES_PASSWORD` | Пароль PostgreSQL |
+| `CELERY_BROKER_URL` | Адрес брокера сообщений Celery |
+| `CELERY_RESULT_BACKEND` | Хранилище результатов задач Celery |
+
+**Важно:** не добавляйте `.env` в Git. Для production используйте отдельные секретные значения.
 
 ---
 
-## Миграции
+## Локальный запуск через Docker Compose
 
-Перед первым запуском примените миграции:
+Для запуска всего проекта достаточно одной команды:
 
 ```bash
-python3 manage.py migrate
+docker compose up --build -d
 ```
 
-Создать новые миграции после изменения моделей:
+Docker Compose автоматически:
 
-```bash
-python3 manage.py makemigrations
+1. Соберёт Docker-образ приложения.
+2. Запустит PostgreSQL.
+3. Запустит Redis.
+4. Дождётся готовности базы данных и Redis.
+5. Применит миграции Django.
+6. Соберёт статические файлы.
+7. Запустит Gunicorn.
+8. Запустит Celery Worker и Celery Beat.
+9. Запустит Nginx.
+
+После запуска приложение доступно по адресу:
+
+```text
+http://localhost/
 ```
 
-Применить миграции:
+Документация API:
+
+```text
+http://localhost/api/docs/
+```
+
+OpenAPI-схема:
+
+```text
+http://localhost/api/schema/
+```
+
+Административная панель:
+
+```text
+http://localhost/admin/
+```
+
+### Создание администратора
 
 ```bash
-python3 manage.py migrate
+docker compose exec web python manage.py createsuperuser
+```
+
+### Проверка состояния контейнеров
+
+```bash
+docker compose ps
 ```
 
 ---
 
-## Создание администратора
+## Управление контейнерами
 
-Для создания пользователя администратора:
+Остановить контейнеры:
 
 ```bash
-python3 manage.py createsuperuser
+docker compose stop
 ```
 
-После этого административная панель доступна по адресу:
+Запустить остановленные контейнеры:
 
-```text
-http://127.0.0.1:8000/admin/
+```bash
+docker compose start
 ```
+
+Остановить и удалить контейнеры:
+
+```bash
+docker compose down
+```
+
+Посмотреть логи всех сервисов:
+
+```bash
+docker compose logs -f
+```
+
+Посмотреть логи Django:
+
+```bash
+docker compose logs -f web
+```
+
+Посмотреть логи Celery Worker:
+
+```bash
+docker compose logs -f celery_worker
+```
+
+Пересобрать и обновить контейнеры:
+
+```bash
+docker compose up --build -d
+```
+
+Для полного удаления контейнеров вместе с данными PostgreSQL можно использовать:
+
+```bash
+docker compose down -v
+```
+
+**Внимание:** команда `down -v` удаляет тома Docker, в том числе данные базы PostgreSQL. Не используйте её, если необходимо сохранить данные.
 
 ---
 
-# Запуск проекта
-
-Запустить Django:
-
-```bash
-python3 manage.py runserver
-```
-
-После запуска API будет доступно по адресу:
-
-```text
-http://127.0.0.1:8000/
-```
-
----
-
-# Celery и Redis
-
-Для работы фоновых задач используется связка:
-
-```text
-Django → Celery → Redis
-```
-
-Redis используется как брокер сообщений и backend результатов Celery.
-
-## Запуск Redis
-
-Убедитесь, что Redis запущен.
-
-Проверить соединение:
-
-```bash
-redis-cli ping
-```
-
-Ожидаемый результат:
-
-```text
-PONG
-```
-
-## Запуск Celery Worker
-
-В отдельном терминале:
-
-```bash
-celery -A config worker -l info
-```
-
-## Запуск Celery Beat
-
-В ещё одном терминале:
-
-```bash
-celery -A config beat -l info
-```
-
-Celery Beat запускает периодическую проверку привычек.
-
-В проекте настроена задача:
-
-```text
-habits.tasks.check_habits
-```
-
-которая запускается каждые 60 секунд.
-
----
-
-# API
+## API
 
 Основной API расположен по адресу:
 
@@ -279,9 +272,9 @@ habits.tasks.check_habits
 /api/
 ```
 
-## Пользователи
+### Пользователи
 
-### Регистрация
+Регистрация:
 
 ```http
 POST /api/users/register/
@@ -297,7 +290,7 @@ POST /api/users/register/
 }
 ```
 
-### Получение текущего пользователя
+Получение текущего пользователя:
 
 ```http
 GET /api/users/me/
@@ -305,17 +298,15 @@ GET /api/users/me/
 
 Требуется JWT-токен.
 
----
+### JWT-аутентификация
 
-## JWT-аутентификация
-
-### Получение токена
+Получение токена:
 
 ```http
 POST /api/token/
 ```
 
-Пример:
+Пример запроса:
 
 ```json
 {
@@ -324,32 +315,19 @@ POST /api/token/
 }
 ```
 
-Ответ содержит:
-
-```json
-{
-    "refresh": "...",
-    "access": "..."
-}
-```
-
-Полученный `access` используется для авторизованных запросов.
-
-Заголовок:
-
-```http
-Authorization: Bearer <access_token>
-```
-
-### Обновление токена
+Обновление токена:
 
 ```http
 POST /api/token/refresh/
 ```
 
----
+Для авторизованных запросов используется заголовок:
 
-# Привычки
+```http
+Authorization: Bearer <access_token>
+```
+
+### Привычки
 
 Базовый URL:
 
@@ -357,21 +335,19 @@ POST /api/token/refresh/
 /api/habits/
 ```
 
-## Получение своих привычек
+Получение своих привычек:
 
 ```http
 GET /api/habits/
 ```
 
-Возвращаются привычки текущего авторизованного пользователя.
-
-## Создание привычки
+Создание привычки:
 
 ```http
 POST /api/habits/
 ```
 
-Пример:
+Пример запроса:
 
 ```json
 {
@@ -387,45 +363,28 @@ POST /api/habits/
 }
 ```
 
-Пользователь автоматически устанавливается из JWT-токена.
-
-Поле `user` передавать при создании не требуется.
-
-## Получение конкретной привычки
+Получение конкретной привычки:
 
 ```http
 GET /api/habits/<id>/
 ```
 
-Пользователь может получить свою привычку.
-
-Также доступны публичные привычки.
-
-## Изменение привычки
+Изменение привычки:
 
 ```http
 PUT /api/habits/<id>/
-```
-
-или:
-
-```http
 PATCH /api/habits/<id>/
 ```
 
-## Удаление привычки
+Удаление привычки:
 
 ```http
 DELETE /api/habits/<id>/
 ```
 
-Удалять можно только собственные привычки.
+### Публичные привычки
 
----
-
-# Публичные привычки
-
-Для просмотра публичных привычек используется:
+Получение публичных привычек:
 
 ```http
 GET /api/habits/public/
@@ -433,319 +392,10 @@ GET /api/habits/public/
 
 Авторизация для этого endpoint не требуется.
 
-Возвращаются только привычки, у которых:
-
-```text
-is_public = true
-```
-
-Endpoint поддерживает пагинацию.
-
 ---
 
-# Модель привычки
+## Модель привычки и валидация
 
 Основные поля модели `Habit`:
 
-| Поле | Тип | Описание |
-|---|---|---|
-| `id` | Integer | Идентификатор |
-| `user` | ForeignKey | Владелец привычки |
-| `place` | CharField | Место выполнения |
-| `time` | TimeField | Время выполнения |
-| `action` | CharField | Действие |
-| `is_pleasant` | BooleanField | Является ли привычка приятной |
-| `related_habit` | ForeignKey | Связанная привычка |
-| `periodicity` | Integer | Периодичность в днях |
-| `reward` | CharField | Вознаграждение |
-| `duration` | Integer | Время выполнения в секундах |
-| `is_public` | BooleanField | Доступна ли привычка публично |
-
----
-
-# Валидация привычек
-
-В проекте реализованы следующие ограничения.
-
-### Периодичность
-
-Периодичность должна находиться в диапазоне:
-
-```text
-1–7 дней
-```
-
-### Продолжительность
-
-Время выполнения не может превышать:
-
-```text
-120 секунд
-```
-
-### Приятная привычка
-
-Приятная привычка не может одновременно иметь:
-
-- связанную привычку;
-- вознаграждение.
-
-### Связанная привычка
-
-Если указана связанная привычка, она должна быть приятной.
-
-### Связанная привычка и вознаграждение
-
-Нельзя одновременно указывать:
-
-```text
-related_habit
-```
-
-и
-
-```text
-reward
-```
-
----
-
-# Пагинация
-
-Для списков используется:
-
-```text
-LimitOffsetPagination
-```
-
-Размер страницы по умолчанию:
-
-```text
-5
-```
-
-Пример:
-
-```http
-GET /api/habits/?limit=5&offset=0
-```
-
-Ответ имеет структуру:
-
-```json
-{
-    "count": 10,
-    "next": "...",
-    "previous": null,
-    "results": [
-        ...
-    ]
-}
-```
-
-Где:
-
-- `count` — общее количество объектов;
-- `next` — ссылка на следующую страницу;
-- `previous` — ссылка на предыдущую страницу;
-- `results` — объекты текущей страницы.
-
----
-
-# Документация API
-
-Проект использует `drf-spectacular` для генерации OpenAPI-схемы.
-
-## Swagger UI
-
-После запуска проекта:
-
-```text
-http://127.0.0.1:8000/api/docs/
-```
-
-Swagger позволяет просматривать endpoints и отправлять запросы непосредственно из браузера.
-
-## OpenAPI schema
-
-```text
-http://127.0.0.1:8000/api/schema/
-```
-
----
-
-# Тестирование
-
-Запустить все тесты:
-
-```bash
-python3 manage.py test
-```
-
-Текущий результат проекта:
-
-```text
-Ran 15 tests
-
-OK
-```
-
-## Покрытие кода
-
-Для запуска тестов с измерением покрытия:
-
-```bash
-coverage run manage.py test
-```
-
-Посмотреть результат:
-
-```bash
-coverage report
-```
-
-Текущее покрытие проекта:
-
-```text
-96%
-```
-
-Это превышает требование в 80%.
-
----
-
-# Проверка качества кода
-
-## Black
-
-Проверка/форматирование:
-
-```bash
-black ./config/
-black ./habits/
-black ./users/
-black ./manage.py
-```
-
-## isort
-
-Сортировка импортов:
-
-```bash
-isort ./config/
-isort ./habits/
-isort ./users/
-isort ./manage.py
-```
-
-## Flake8
-
-Проверка PEP8:
-
-```bash
-flake8 ./config/
-flake8 ./habits/
-flake8 ./users/
-flake8 ./manage.py
-```
-
-## mypy
-
-Проверка типов:
-
-```bash
-python3 -m mypy ./config/
-python3 -m mypy ./habits/
-python3 -m mypy ./users/
-python3 -m mypy ./manage.py
-```
-
----
-
-# Запуск проекта в режиме разработки
-
-Для полноценной работы проекта необходимо запустить несколько компонентов.
-
-### Терминал 1 — Django
-
-```bash
-source .venv/bin/activate
-python3 manage.py runserver
-```
-
-### Терминал 2 — Celery Worker
-
-```bash
-source .venv/bin/activate
-celery -A config worker -l info
-```
-
-### Терминал 3 — Celery Beat
-
-```bash
-source .venv/bin/activate
-celery -A config beat -l info
-```
-
-### Redis
-
-Redis должен быть запущен отдельно.
-
-Проверка:
-
-```bash
-redis-cli ping
-```
-
-Ожидаемый результат:
-
-```text
-PONG
-```
-
----
-
-# Авторизация и права доступа
-
-По умолчанию API требует авторизации:
-
-```python
-IsAuthenticated
-```
-
-Исключения:
-
-- регистрация пользователя;
-- просмотр публичных привычек.
-
-Пользователь может управлять только собственными привычками.
-
-Публичные привычки доступны для просмотра другим пользователям.
-
----
-
-# Переменные окружения
-
-Используемые переменные:
-
-| Переменная | Назначение |
-|---|---|
-| `SECRET_KEY` | Секретный ключ Django |
-| `DEBUG` | Режим отладки |
-| `CELERY_BROKER_URL` | Адрес Redis для Celery |
-| `CELERY_RESULT_BACKEND` | Backend результатов Celery |
-
-Пример:
-
-```env
-SECRET_KEY=django-insecure-change-me
-DEBUG=True
-CELERY_BROKER_URL=redis://127.0.0.1:6379/0
-CELERY_RESULT_BACKEND=redis://127.0.0.1:6379/0
-```
-
----
-
-# Лицензия
-
-Учебный проект.
+| Поле | Тип |
